@@ -7,8 +7,8 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [Expense::class],
-    version = 1,
-    exportSchema = false
+    version = 2,
+    exportSchema = false,
 )
 abstract class SplitEaseDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
@@ -22,8 +22,10 @@ abstract class SplitEaseDatabase : RoomDatabase() {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     SplitEaseDatabase::class.java,
-                    "splitease.db"
-                ).build().also { instance = it }
+                    "splitease.db",
+                )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build().also { instance = it }
             }
     }
 }

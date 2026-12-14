@@ -9,5 +9,6 @@ data class Expense(
     val title: String,
     /** Amount in the currency's smallest unit (for example, cents). */
     val amountMinor: Long,
-    val createdAt: Long = System.currentTimeMillis()
+    val category: String = ExpenseCategory.OTHER.name,
+    val createdAt: Long = System.currentTimeMillis(),
 )
