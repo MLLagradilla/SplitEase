@@ -1,8 +1,8 @@
 package com.example.splitease.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,12 +15,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,19 +48,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.splitease.ExpenseViewModel
+import com.example.splitease.data.Currency
 import com.example.splitease.data.Expense
 import com.example.splitease.data.ExpenseCategory
+import com.example.splitease.data.formatCurrency
 import com.example.splitease.ui.components.CategoryChip
 import com.example.splitease.ui.components.EditExpenseDialog
 import com.example.splitease.ui.components.SetLimitDialog
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExpensesScreen(viewModel: ExpenseViewModel) {
     val expenses by viewModel.expenses.collectAsState()
     val monthlyLimitMinor by viewModel.monthlyLimitMinor.collectAsState()
+    val selectedCurrency by viewModel.selectedCurrency.collectAsState()
 
     var title by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
@@ -65,6 +69,7 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
 
     var editingExpense by remember { mutableStateOf<Expense?>(null) }
     var showLimitDialog by remember { mutableStateOf(false) }
+    var showCurrencyDropdown by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -72,7 +77,10 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
     val totalSpentMinor = expenses.sumOf { it.amountMinor }
     val progress = if (monthlyLimitMinor > 0) (totalSpentMinor.toFloat() / monthlyLimitMinor.toFloat()).coerceIn(0f, 1f) else 0f
     val isOverLimit = totalSpentMinor >= monthlyLimitMinor
-    val isNearLimit = !isOverLimit && totalSpentMinor >= (monthlyLimitMinor * 0.8f)
+    val isNearLimit = !isOverLimit && (totalSpentMinor >= (monthlyLimitMinor * 0.8f))
+
+    val isTitleValid = title.isNotBlank()
+    val isAmountValid = (amountText.toBigDecimalOrNull()?.signum() ?: 0) > 0
 
     if (editingExpense != null) {
         EditExpenseDialog(
@@ -81,7 +89,7 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
             onConfirm = { updated ->
                 viewModel.updateExpense(updated)
                 editingExpense = null
-            }
+            },
         )
     }
 
@@ -92,21 +100,49 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
             onConfirm = { newLimit ->
                 viewModel.updateMonthlyLimit(newLimit)
                 showLimitDialog = false
-            }
+            },
         )
     }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Header Row with Currency Switcher
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("SplitEase", style = MaterialTheme.typography.headlineMedium)
+                Box {
+                    OutlinedButton(onClick = { showCurrencyDropdown = true }) {
+                        Text(selectedCurrency.code)
+                    }
+                    DropdownMenu(
+                        expanded = showCurrencyDropdown,
+                        onDismissRequest = { showCurrencyDropdown = false },
+                    ) {
+                        Currency.entries.forEach { currency ->
+                            DropdownMenuItem(
+                                text = { Text(currency.displayName) },
+                                onClick = {
+                                    viewModel.setCurrency(currency)
+                                    showCurrencyDropdown = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
             // Monthly Limit Card with Warning
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -115,23 +151,23 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
                         isOverLimit -> MaterialTheme.colorScheme.errorContainer
                         isNearLimit -> MaterialTheme.colorScheme.tertiaryContainer
                         else -> MaterialTheme.colorScheme.surfaceVariant
-                    }
-                )
+                    },
+                ),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column {
                             Text(
                                 "Monthly Limit",
-                                style = MaterialTheme.typography.labelLarge
+                                style = MaterialTheme.typography.labelLarge,
                             )
                             Text(
-                                "${NumberFormat.getCurrencyInstance().format(totalSpentMinor / 100.0)} / ${NumberFormat.getCurrencyInstance().format(monthlyLimitMinor / 100.0)}",
-                                style = MaterialTheme.typography.titleMedium
+                                "${formatCurrency(totalSpentMinor, selectedCurrency)} / ${formatCurrency(monthlyLimitMinor, selectedCurrency)}",
+                                style = MaterialTheme.typography.titleMedium,
                             )
                         }
                         OutlinedButton(onClick = { showLimitDialog = true }) {
@@ -147,7 +183,7 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
                             isOverLimit -> MaterialTheme.colorScheme.error
                             isNearLimit -> MaterialTheme.colorScheme.tertiary
                             else -> MaterialTheme.colorScheme.primary
-                        }
+                        },
                     )
 
                     if (isOverLimit || isNearLimit) {
@@ -156,13 +192,13 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
                             Icon(
                                 imageVector = Icons.Default.Warning,
                                 contentDescription = "Warning",
-                                tint = if (isOverLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
+                                tint = if (isOverLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
                             )
                             Text(
                                 text = if (isOverLimit) "Warning: You have exceeded your monthly limit!" else "Warning: You are near your monthly budget limit (80%+).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isOverLimit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.padding(start = 6.dp)
+                                modifier = Modifier.padding(start = 6.dp),
                             )
                         }
                     }
@@ -174,34 +210,42 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
                 value = title,
                 onValueChange = { title = it },
                 label = { Text("Expense name") },
+                isError = !isTitleValid && title.isNotEmpty(),
+                supportingText = if (!isTitleValid && title.isNotEmpty()) {
+                    { Text("Title cannot be blank", color = MaterialTheme.colorScheme.error) }
+                } else null,
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text("Amount") },
+                    label = { Text("Amount (${selectedCurrency.symbol})") },
+                    isError = !isAmountValid && amountText.isNotEmpty(),
+                    supportingText = if (!isAmountValid && amountText.isNotEmpty()) {
+                        { Text("Enter a valid amount > 0", color = MaterialTheme.colorScheme.error) }
+                    } else null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
                 Button(
                     onClick = {
                         val amountMinor = amountText.toBigDecimalOrNull()
                             ?.movePointRight(2)
                             ?.toLong()
-                        if (title.isNotBlank() && amountMinor != null && amountMinor > 0) {
+                        if (isTitleValid && (amountMinor != null) && (amountMinor > 0)) {
                             viewModel.addExpense(title, amountMinor, selectedCategory)
                             title = ""
                             amountText = ""
                         }
                     },
-                    enabled = title.isNotBlank() && (amountText.toBigDecimalOrNull()?.signum() ?: 0) > 0
+                    enabled = isTitleValid && isAmountValid,
                 ) {
                     Text("Add")
                 }
@@ -211,13 +255,13 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 ExpenseCategory.entries.forEach { category ->
                     CategoryChip(
                         category = category,
                         isSelected = category == selectedCategory,
-                        onClick = { selectedCategory = category }
+                        onClick = { selectedCategory = category },
                     )
                 }
             }
@@ -225,19 +269,44 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
             Text("Recent expenses", style = MaterialTheme.typography.titleLarge)
 
             if (expenses.isEmpty()) {
-                Text(
-                    "No expenses yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            "No expenses logged yet.",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            "Add your daily expenses above to start tracking your budget!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(bottom = 80.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(expenses, key = Expense::id) { expense ->
                         ExpenseItemRow(
                             expense = expense,
+                            currency = selectedCurrency,
                             onEdit = { editingExpense = expense },
                             onDelete = {
                                 viewModel.deleteExpense(expense)
@@ -245,13 +314,13 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
                                     val result = snackbarHostState.showSnackbar(
                                         message = "Expense deleted",
                                         actionLabel = "UNDO",
-                                        duration = SnackbarDuration.Short
+                                        duration = SnackbarDuration.Short,
                                     )
                                     if (result == SnackbarResult.ActionPerformed) {
                                         viewModel.undoDeleteExpense()
                                     }
                                 }
-                            }
+                            },
                         )
                     }
                 }
@@ -263,8 +332,9 @@ fun ExpensesScreen(viewModel: ExpenseViewModel) {
 @Composable
 private fun ExpenseItemRow(
     expense: Expense,
+    currency: Currency,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
 ) {
     val category = ExpenseCategory.fromString(expense.category)
 
@@ -273,19 +343,19 @@ private fun ExpenseItemRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             CategoryChip(category = category)
             Spacer(modifier = Modifier.padding(horizontal = 4.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     expense.title,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    NumberFormat.getCurrencyInstance().format(expense.amountMinor / 100.0),
+                    formatCurrency(expense.amountMinor, currency),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             IconButton(onClick = onEdit) {

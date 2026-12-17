@@ -22,6 +22,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -34,7 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.splitease.ExpenseViewModel
 import com.example.splitease.data.ExpenseCategory
-import java.text.NumberFormat
+import com.example.splitease.data.formatCurrency
 
 private enum class SplitMode {
     EQUAL, CUSTOM
@@ -42,6 +43,8 @@ private enum class SplitMode {
 
 @Composable
 fun BillSplitterScreen(viewModel: ExpenseViewModel) {
+    val selectedCurrency by viewModel.selectedCurrency.collectAsState()
+
     var totalAmountText by remember { mutableStateOf("") }
     var numberOfPeople by remember { mutableIntStateOf(2) }
     var selectedMode by remember { mutableStateOf(SplitMode.EQUAL) }
@@ -67,31 +70,34 @@ fun BillSplitterScreen(viewModel: ExpenseViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Bill Splitter", style = MaterialTheme.typography.headlineMedium)
 
         OutlinedTextField(
             value = totalAmountText,
-            onValueChange = { totalAmountText = it },
-            label = { Text("Total Bill Amount") },
+            onValueChange = {
+                totalAmountText = it
+                savedMessage = null
+            },
+            label = { Text("Total Bill Amount (${selectedCurrency.symbol})") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
 
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             SegmentedButton(
                 selected = selectedMode == SplitMode.EQUAL,
                 onClick = { selectedMode = SplitMode.EQUAL },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
             ) {
                 Text("Equal Split")
             }
             SegmentedButton(
                 selected = selectedMode == SplitMode.CUSTOM,
                 onClick = { selectedMode = SplitMode.CUSTOM },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
             ) {
                 Text("Custom Split")
             }
@@ -101,12 +107,12 @@ fun BillSplitterScreen(viewModel: ExpenseViewModel) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("People:", style = MaterialTheme.typography.titleMedium)
                 OutlinedButton(
                     onClick = { if (numberOfPeople > 1) numberOfPeople-- },
-                    enabled = numberOfPeople > 1
+                    enabled = numberOfPeople > 1,
                 ) {
                     Text("-")
                 }
@@ -118,18 +124,18 @@ fun BillSplitterScreen(viewModel: ExpenseViewModel) {
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text("Per Person Share", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        NumberFormat.getCurrencyInstance().format(perPersonEqualMinor / 100.0),
+                        formatCurrency(perPersonEqualMinor, selectedCurrency),
                         style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
             }
@@ -138,9 +144,9 @@ fun BillSplitterScreen(viewModel: ExpenseViewModel) {
                 Button(
                     onClick = {
                         viewModel.addExpense("Split Bill (My Share)", perPersonEqualMinor, ExpenseCategory.FOOD)
-                        savedMessage = "My share (${NumberFormat.getCurrencyInstance().format(perPersonEqualMinor / 100.0)}) added to expenses!"
+                        savedMessage = "My share (${formatCurrency(perPersonEqualMinor, selectedCurrency)}) added to expenses!"
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Save My Share to Expenses")
                 }
@@ -149,7 +155,7 @@ fun BillSplitterScreen(viewModel: ExpenseViewModel) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("People Breakdown", style = MaterialTheme.typography.titleMedium)
                 OutlinedButton(onClick = {
@@ -168,40 +174,40 @@ fun BillSplitterScreen(viewModel: ExpenseViewModel) {
                         remainingCustomMinor == 0L && totalAmountMinor > 0 -> MaterialTheme.colorScheme.primaryContainer
                         remainingCustomMinor < 0L -> MaterialTheme.colorScheme.errorContainer
                         else -> MaterialTheme.colorScheme.surfaceVariant
-                    }
-                )
+                    },
+                ),
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        "Assigned: ${NumberFormat.getCurrencyInstance().format(totalCustomAssignedMinor / 100.0)} / ${NumberFormat.getCurrencyInstance().format(totalAmountMinor / 100.0)}",
-                        style = MaterialTheme.typography.titleSmall
+                        "Assigned: ${formatCurrency(totalCustomAssignedMinor, selectedCurrency)} / ${formatCurrency(totalAmountMinor, selectedCurrency)}",
+                        style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
                         text = when {
-                            remainingCustomMinor > 0 -> "Remaining balance: ${NumberFormat.getCurrencyInstance().format(remainingCustomMinor / 100.0)}"
-                            remainingCustomMinor < 0 -> "Over-assigned by: ${NumberFormat.getCurrencyInstance().format(-remainingCustomMinor / 100.0)}"
+                            remainingCustomMinor > 0 -> "Remaining balance: ${formatCurrency(remainingCustomMinor, selectedCurrency)}"
+                            remainingCustomMinor < 0 -> "Over-assigned by: ${formatCurrency(-remainingCustomMinor, selectedCurrency)}"
                             else -> "Split balanced!"
                         },
-                        style = MaterialTheme.typography.bodySmall
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 itemsIndexed(customPeopleNames) { index, name ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         OutlinedTextField(
                             value = name,
                             onValueChange = { customPeopleNames[index] = it },
                             label = { Text("Name") },
                             singleLine = true,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         OutlinedTextField(
                             value = customPeopleAmounts.getOrElse(index) { "" },
@@ -210,10 +216,10 @@ fun BillSplitterScreen(viewModel: ExpenseViewModel) {
                                     customPeopleAmounts[index] = it
                                 }
                             },
-                            label = { Text("Amount") },
+                            label = { Text("Amount (${selectedCurrency.symbol})") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -224,7 +230,7 @@ fun BillSplitterScreen(viewModel: ExpenseViewModel) {
             Text(
                 savedMessage!!,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }

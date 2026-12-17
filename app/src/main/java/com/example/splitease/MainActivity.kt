@@ -22,7 +22,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.splitease.data.ExpenseRepository
 import com.example.splitease.data.SplitEaseDatabase
-import com.example.splitease.data.UserPreferencesRepository
+import com.example.splitease.data.DefaultUserPreferencesRepository
 import com.example.splitease.ui.navigation.Screen
 import com.example.splitease.ui.screens.AnalyticsScreen
 import com.example.splitease.ui.screens.BillSplitterScreen
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
         ExpenseRepository(SplitEaseDatabase.getInstance(applicationContext).expenseDao())
     }
     private val preferencesRepository by lazy {
-        UserPreferencesRepository(applicationContext)
+        DefaultUserPreferencesRepository(applicationContext)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -21,14 +21,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.splitease.ExpenseViewModel
 import com.example.splitease.data.ExpenseCategory
+import com.example.splitease.data.formatCurrency
 import com.example.splitease.ui.components.CategoryChip
 import com.example.splitease.ui.components.CategorySpend
 import com.example.splitease.ui.components.SpendingPieChart
-import java.text.NumberFormat
+import java.util.Locale
 
 @Composable
 fun AnalyticsScreen(viewModel: ExpenseViewModel) {
     val expenses by viewModel.expenses.collectAsState()
+    val selectedCurrency by viewModel.selectedCurrency.collectAsState()
 
     val totalAmountMinor = expenses.sumOf { it.amountMinor }
 
@@ -46,36 +48,37 @@ fun AnalyticsScreen(viewModel: ExpenseViewModel) {
             .fillMaxSize()
             .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             "Spending Breakdown",
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.align(Alignment.Start)
+            modifier = Modifier.align(Alignment.Start),
         )
 
         SpendingPieChart(
             categorySpends = categorySpends,
-            totalAmountMinor = totalAmountMinor
+            totalAmountMinor = totalAmountMinor,
+            currency = selectedCurrency,
         )
 
         Text(
             "Category Totals",
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.align(Alignment.Start)
+            modifier = Modifier.align(Alignment.Start),
         )
 
         if (categorySpends.isEmpty()) {
             Text(
                 "No spending data available to display.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = 20.dp),
+                contentPadding = PaddingValues(bottom = 80.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 items(categorySpends) { spend ->
                     Card(modifier = Modifier.fillMaxWidth()) {
@@ -83,24 +86,24 @@ fun AnalyticsScreen(viewModel: ExpenseViewModel) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             CategoryChip(category = spend.category)
                             Spacer(modifier = Modifier.padding(horizontal = 8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     spend.category.displayName,
-                                    style = MaterialTheme.typography.titleMedium
+                                    style = MaterialTheme.typography.titleMedium,
                                 )
                                 Text(
-                                    "${String.format(java.util.Locale.getDefault(), "%.1f", spend.percentage)}% of total",
+                                    "${String.format(Locale.getDefault(), "%.1f", spend.percentage)}% of total",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             Text(
-                                NumberFormat.getCurrencyInstance().format(spend.amountMinor / 100.0),
-                                style = MaterialTheme.typography.titleMedium
+                                formatCurrency(spend.amountMinor, selectedCurrency),
+                                style = MaterialTheme.typography.titleMedium,
                             )
                         }
                     }

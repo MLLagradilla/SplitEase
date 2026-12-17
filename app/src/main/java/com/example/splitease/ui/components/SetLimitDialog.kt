@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,6 +24,7 @@ fun SetLimitDialog(
     onConfirm: (newLimitMinor: Long) -> Unit,
 ) {
     var limitText by remember { mutableStateOf((currentLimitMinor / 100.0).toString()) }
+    val isValid = (limitText.toBigDecimalOrNull()?.signum() ?: 0) > 0
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -33,9 +35,13 @@ fun SetLimitDialog(
                     value = limitText,
                     onValueChange = { limitText = it },
                     label = { Text("Monthly Limit Amount") },
+                    isError = !isValid && limitText.isNotEmpty(),
+                    supportingText = if (!isValid && limitText.isNotEmpty()) {
+                        { Text("Please enter a valid amount > 0", color = MaterialTheme.colorScheme.error) }
+                    } else null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
@@ -49,7 +55,7 @@ fun SetLimitDialog(
                         onConfirm(limitMinor)
                     }
                 },
-                enabled = (limitText.toBigDecimalOrNull()?.signum() ?: 0) > 0
+                enabled = isValid,
             ) {
                 Text("Save")
             }
@@ -58,6 +64,6 @@ fun SetLimitDialog(
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }

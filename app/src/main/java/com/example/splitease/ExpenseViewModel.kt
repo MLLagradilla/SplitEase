@@ -3,6 +3,7 @@ package com.example.splitease
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.splitease.data.Currency
 import com.example.splitease.data.Expense
 import com.example.splitease.data.ExpenseCategory
 import com.example.splitease.data.ExpenseRepository
@@ -24,6 +25,7 @@ class ExpenseViewModel(
     )
 
     val monthlyLimitMinor: StateFlow<Long> = preferencesRepository.monthlyLimitMinor
+    val selectedCurrency: StateFlow<Currency> = preferencesRepository.selectedCurrency
 
     private var recentlyDeletedExpense: Expense? = null
 
@@ -56,6 +58,10 @@ class ExpenseViewModel(
 
     fun updateMonthlyLimit(limitMinor: Long) {
         preferencesRepository.setMonthlyLimit(limitMinor)
+    }
+
+    fun setCurrency(currency: Currency) {
+        preferencesRepository.setCurrency(currency)
     }
 
     class Factory(
