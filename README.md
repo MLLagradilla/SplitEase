@@ -32,14 +32,6 @@ Built with **100% Kotlin**, **Jetpack Compose (Material 3)**, **Room Database (K
 
 ---
 
-## 🖼️ Screenshots
-
-| Expenses & Budget | Bill Splitter | Analytics Breakdown |
-|:---:|:---:|:---:|
-| *(Add screenshot here)* | *(Add screenshot here)* | *(Add screenshot here)* |
-
----
-
 ## 🚀 Getting Started & Setup
 
 ### Prerequisites
